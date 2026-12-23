@@ -7,6 +7,8 @@ import io.vertx.json.schema.common.dsl.Schemas;
 import io.vertx.junit5.Timeout;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.concurrent.TimeUnit;
 
 import static io.vertx.json.schema.OutputFormat.Basic;
@@ -233,6 +235,94 @@ public class ValidatorTest {
     assertThat(tenMillionths.validate(0.00000012345).getValid())
       .as("0.00000012345 is not a multiple of 0.0000001")
       .isEqualTo(false);
+  }
+
+  private static Validator multipleOf(Number value) {
+    return Validator.create(
+      JsonSchema.of(new JsonObject().put("type", "number").put("multipleOf", value)),
+      new JsonSchemaOptions()
+        .setBaseUri("https://vertx.io")
+        .setDraft(Draft.DRAFT202012));
+  }
+
+  @Test
+  @Timeout(value = 10, timeUnit = TimeUnit.SECONDS)
+  public void testMultipleOfFloat() {
+    final Validator tenths = multipleOf(0.1);
+
+    assertThat(tenths.validate(1.1f).getValid())
+      .as("1.1f is a multiple of 0.1")
+      .isEqualTo(true);
+    assertThat(tenths.validate(1.15f).getValid())
+      .as("1.15f is not a multiple of 0.1")
+      .isEqualTo(false);
+    assertThat(multipleOf(0.1f).validate(1.1).getValid())
+      .as("1.1 is a multiple of 0.1f")
+      .isEqualTo(true);
+  }
+
+  @Test
+  @Timeout(value = 10, timeUnit = TimeUnit.SECONDS)
+  public void testMultipleOfBigNumbers() {
+    final Validator thousandths = multipleOf(0.001);
+
+    assertThat(thousandths.validate(new BigDecimal("1.001")).getValid())
+      .as("BigDecimal 1.001 is a multiple of 0.001")
+      .isEqualTo(true);
+    assertThat(thousandths.validate(new BigDecimal("1.0015")).getValid())
+      .as("BigDecimal 1.0015 is not a multiple of 0.001")
+      .isEqualTo(false);
+
+    final Validator tens = multipleOf(10);
+
+    assertThat(tens.validate(new BigInteger("100000000000000000000")).getValid())
+      .as("BigInteger 10^20 is a multiple of 10")
+      .isEqualTo(true);
+    assertThat(tens.validate(new BigInteger("100000000000000000001")).getValid())
+      .as("BigInteger 10^20 + 1 is not a multiple of 10")
+      .isEqualTo(false);
+  }
+
+  @Test
+  @Timeout(value = 10, timeUnit = TimeUnit.SECONDS)
+  public void testMultipleOfLongGreaterThanDoublePrecision() {
+    final Validator even = multipleOf(2);
+
+    // 2^53 + 1 has no exact double representation
+    assertThat(even.validate(9007199254740993L).getValid())
+      .as("2^53 + 1 is not a multiple of 2")
+      .isEqualTo(false);
+    assertThat(even.validate(9007199254740994L).getValid())
+      .as("2^53 + 2 is a multiple of 2")
+      .isEqualTo(true);
+    assertThat(multipleOf(2L).validate(7).getValid())
+      .as("7 is not a multiple of 2")
+      .isEqualTo(false);
+  }
+
+  @Test
+  @Timeout(value = 10, timeUnit = TimeUnit.SECONDS)
+  public void testMultipleOfZeroAndNonFiniteValuesRaiseNoError() {
+    final Validator zero = multipleOf(0);
+
+    assertThat(zero.validate(new BigDecimal("1.5")).getValid())
+      .as("BigDecimal instance with multipleOf 0")
+      .isEqualTo(true);
+    assertThat(zero.validate(3).getValid())
+      .as("Integer instance with multipleOf 0")
+      .isEqualTo(true);
+    assertThat(multipleOf(0.0).validate(1.5).getValid())
+      .as("Double instance with multipleOf 0.0")
+      .isEqualTo(true);
+
+    final Validator tenths = multipleOf(0.1);
+
+    assertThat(tenths.validate(Double.POSITIVE_INFINITY).getValid())
+      .as("positive infinity")
+      .isEqualTo(true);
+    assertThat(tenths.validate(Double.NaN).getValid())
+      .as("NaN")
+      .isEqualTo(true);
   }
 
   @Test

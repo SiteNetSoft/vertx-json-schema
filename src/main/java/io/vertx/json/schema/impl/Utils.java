@@ -108,16 +108,35 @@ public class Utils {
     }
 
     public static boolean isMultipleOf(Number instance, Number value) {
+      if (isIntegerOrLong(instance) && isIntegerOrLong(value)) {
+        final long divisor = value.longValue();
+        return divisor == 0L || instance.longValue() % divisor == 0L;
+      }
       // non finite values and a zero divisor cannot be checked meaningfully, raise no error
       if (!isFinite(instance) || !isFinite(value)) {
         return true;
       }
-      final BigDecimal divisor = toBigDecimal(value);
+      final BigDecimal divisor = toDecimal(value);
       if (divisor.signum() == 0) {
         return true;
       }
       // compare on the decimal representation to avoid binary floating point rounding artifacts
-      return toBigDecimal(instance).remainder(divisor).signum() == 0;
+      return toDecimal(instance).remainder(divisor).signum() == 0;
+    }
+
+    private static boolean isIntegerOrLong(Number in) {
+      return in instanceof Integer || in instanceof Long;
+    }
+
+    /**
+     * Like {@link #toBigDecimal(Number)}, but a {@code Float} keeps its own decimal representation. A {@code Float}
+     * that is widened to a {@code double} gets extra digits: {@code 1.1f} becomes {@code 1.100000023841858}.
+     */
+    private static BigDecimal toDecimal(Number in) {
+      if (in instanceof Float) {
+        return new BigDecimal(Float.toString(in.floatValue()));
+      }
+      return toBigDecimal(in);
     }
 
     private static boolean isFinite(Number in) {
